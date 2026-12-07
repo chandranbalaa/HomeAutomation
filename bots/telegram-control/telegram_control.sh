@@ -127,18 +127,6 @@ get_1080p_usage() {
     " 2>/dev/null | grep -E '^[0-9]+$' | head -1
 }
 
-get_4k_usage() {
-    local today
-    today=$(date +%F)
-    sqlite3 "$DB_PATH" "
-        SELECT COALESCE(SUM(total_minutes),0)
-        FROM device_app_usage
-        WHERE device_name='Firestick 4K'
-          AND usage_date='$today'
-          AND app_name='$YOUTUBE_PACKAGE';
-    " 2>/dev/null | grep -E '^[0-9]+$' | head -1
-}
-
 get_4k_status() {
     local status
     status=$(adb devices 2>/dev/null |
@@ -203,50 +191,37 @@ stats_message() {
     get_limits
     get_override
 
-    local total hours mins remaining state cutoff_status usage_1080 usage_4k usage_samsung firestick_4k_status
+    local total remaining state usage_1080 usage_samsung firestick_4k_status
     total=$(get_usage)
     total=${total:-0}
     usage_1080=$(get_1080p_usage)
     usage_1080=${usage_1080:-0}
-    usage_4k=$(get_4k_usage)
-    usage_4k=${usage_4k:-0}
     usage_samsung=$(get_samsung_usage)
     usage_samsung=${usage_samsung:-0}
     firestick_4k_status=$(get_4k_status)
-    hours=$((total / 60))
-    mins=$((total % 60))
     remaining=$((EFFECTIVE_LIMIT - total))
     [ "$remaining" -lt 0 ] && remaining=0
 
     if [ "$EXTENSION_ACTIVE" -eq 1 ]; then
-        state="EXTENDED ALLOWANCE ACTIVE"
-        cutoff_status="Bypassed while extra allowance remains"
+        state="🔓 Extra time active · cutoff bypassed"
     elif [ "$(date +%H%M)" -ge "$CUTOFF_MINUTES" ]; then
-        state="BLOCKED BY EVENING CUTOFF"
-        cutoff_status="Reached"
+        state="⛔ Blocked · evening cutoff ($CUTOFF_TIME)"
     elif [ "$total" -ge "$EFFECTIVE_LIMIT" ]; then
-        state="BLOCKED BY DAILY LIMIT"
-        cutoff_status="Not reached"
+        state="⛔ Blocked · daily limit reached"
     else
-        state="AVAILABLE"
-        cutoff_status="Not reached"
+        state="✅ Available"
     fi
 
-    printf '📊 YOUTUBE STATUS\n\n'
-    printf 'Today: %s\n' "$(date '+%A, %d %B')"
-    printf 'TV 1 · Firestick 1080p: %s minutes\n' "$usage_1080"
-    printf 'TV 2 · Samsung Tizen YouTube: %s minutes\n' "$usage_samsung"
-    printf 'Samsung-connected Firestick 4K: %s minutes (ADB: %s)\n' "$usage_4k" "$firestick_4k_status"
-    printf 'Shared usage across monitored screens: %sh %sm (%s minutes)\n' "$hours" "$mins" "$total"
-    printf 'Normal daily limit: %s minutes\n' "$LIMIT_MINUTES"
-    printf 'Extra allowance: %s minutes\n' "$EXTRA_MINUTES"
-    printf 'Effective daily limit: %s minutes\n' "$EFFECTIVE_LIMIT"
-    printf 'Remaining based on recorded activity: %s minutes\n' "$remaining"
+    printf '📊 YouTube · %s\n\n' "$(date '+%a, %d %b')"
+    printf 'Firestick 1080p: %sm\n' "$usage_1080"
+    printf 'Samsung TV: %sm\n\n' "$usage_samsung"
     if [ "$firestick_4k_status" != "device" ]; then
-        printf '⚠️ Firestick 4K usage may be missing; actual remaining time may be lower.\n'
+        printf 'Shared: %s/%sm · up to %sm left\n' "$total" "$EFFECTIVE_LIMIT" "$remaining"
+        printf '⚠️ Shared usage may be incomplete (Firestick 4K unavailable).\n'
+    else
+        printf 'Shared: %s/%sm · %sm left\n' "$total" "$EFFECTIVE_LIMIT" "$remaining"
     fi
-    printf 'Evening cutoff: %s (%s)\n' "$CUTOFF_TIME" "$cutoff_status"
-    printf 'Current status: %s\n' "$state"
+    printf '\n%s\n' "$state"
 }
 
 help_message() {

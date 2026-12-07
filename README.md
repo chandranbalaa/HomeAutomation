@@ -32,10 +32,10 @@ enforcement uses the TV remote to return to Home when its YouTube app reaches
 the limit or evening cutoff. The Firestick 4K must have an authorized ADB
 connection for its usage and enforcement to be included reliably.
 
-In the Telegram bot, `/stats` (or `/status`) returns today's per-device YouTube
-usage and shared allowance. Telegram command suggestions are registered for
-private chats; `/unblock` requires a number of minutes after the suggestion,
-for example `/unblock 30`.
+In the Telegram bot, `/stats` (or `/status`) returns a compact summary of
+today's per-device YouTube usage, shared allowance, and restriction status.
+Telegram command suggestions are registered for private chats; `/unblock`
+requires a number of minutes after the suggestion, for example `/unblock 30`.
 
 The systemd units for the Telegram controller, HomeBot, Pickleball bot, and
 YouTube Shorts guard point to their corresponding paths under this layout.
