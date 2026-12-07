@@ -1,0 +1,10 @@
+cat > config/rules.json <<'EOF'
+{
+    "notify_on_app_launch": true,
+    "auto_close_blocked_apps": true,
+    "notify_firestick_online": true,
+    "notify_firestick_offline": true,
+    "notify_before_shutdown": true,
+    "idle_shutdown_minutes": 0
+}
+EOF

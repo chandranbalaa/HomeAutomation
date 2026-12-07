@@ -1,0 +1,9 @@
+cat > config/blocked_apps.json <<'EOF'
+{
+    "youtube": false,
+    "kodi": false,
+    "netflix": false,
+    "primevideo": false,
+    "jellyfin": false
+}
+EOF

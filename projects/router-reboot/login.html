@@ -1,0 +1,369 @@
+<html>
+<! Copyright (c) Realtek Semiconductor Corp., 2003. All Rights Reserved. ->
+<head>
+<meta http-equiv="Content-Type" content="text/html" charset="utf-8">
+<script type="text/javascript" src="rollups/md5.js"></script>
+<script type="text/javascript" src="php-crypt-md5.js"></script>
+<SCRIPT language="javascript" src="/common.js"></SCRIPT>
+<link rel="stylesheet" href="../img/loginIcon/iconfont.css">
+<SCRIPT>
+var verfycode = "no";
+var vcode_err="verification code";
+var url="javascript:void()";
+var url_cn="javascript:void()";
+var logod="X206";
+function setpass(obj)
+{
+ 
+ obj.isclick = 1;
+ if(verfycode=="yes")
+ {
+ var res = verifyCode.validate(document.getElementById("code_input").value);
+     if (res) {
+     } else {
+    alert(vcode_err);
+ return false;
+     }
+ }
+ postTableEncrypt(document.cmlogin.postSecurityFlag, document.cmlogin);
+}
+function mlhandle()
+{
+ postTableEncrypt(document.formML.postSecurityFlag, document.formML);
+ document.formML.submit();
+}
+</SCRIPT>
+   <style>
+      body {
+        background-color: #003865;
+		overflow: hidden;
+      }
+      header {
+        height: 100px;
+		position:relative;
+      }
+      header .box_logo {
+        width:100%
+      }	
+	.boder-box{
+		position:absolute;
+		display:flex;
+		justify-content:center;
+		width:100%;
+		height:10px;
+	}
+	.boder-box div{
+		width:25%;
+	}
+	.box1{
+		background-color:#ffa300;
+	}
+	.box2{
+		background-color:#009cde;
+	}
+	.box3{
+		background-color:#ad1aac;
+	}
+	.box4{
+		background-color:#709a01;
+	}
+      main {
+        width: 100%;
+        position: absolute;
+        top: 40%;
+        transform: translateY(-40%);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .loginTitle h1 {
+        font-size: 40px;
+        color: #fff;
+        margin-right: 50px;
+      }
+      .loginForm {
+        background-color: #ffffff;
+        border-radius: 10px;
+  width: 380px;
+        height: 220px;
+        position: relative;
+      }
+      .loginForm table {
+        width: 350px;
+      }
+      .loginForm .user,
+      .loginForm .password {
+        color: #41c3a9;
+      }
+      .loginForm .userInput {
+        margin-bottom: 10px;
+      }
+      .loginForm .psdInput,
+      .loginForm .userInput {
+        border: 1px solid rgb(192, 192, 192);
+        border: 1px solid #003865;
+        border-top: 0px;
+        border-left: 0px;
+        border-right: 0px;
+        height: 30px;
+      }
+      .loginForm .psdInput:focus,
+      .loginForm .userInput:focus {
+        outline: none;
+      }
+      .loginForm .psdInput:-webkit-autofill,
+      .loginForm .userInput:-webkit-autofill {
+          -webkit-box-shadow: 0 0 0px 1000px transparent inset !important;
+          background-color:transparent;
+          background-image: none;
+          transition: background-color 50000s ease-in-out 0s;
+      }
+      .loginForm .userInput::-webkit-input-placeholder {
+        color: #ccc;
+      }
+      .loginForm .userInput::-moz-placeholder {
+        color: #ccc;
+      }
+      .loginForm .userInput::-moz-placeholder {
+        color: #ccc;
+      }
+      .loginForm .userInput::-ms-input-placeholder {
+        color: #ccc;
+      }
+      .loginForm .psdInput::-webkit-input-placeholder {
+        color: #ccc;
+      }
+      .loginForm .psdInput::-moz-placeholder {
+        color: #ccc;
+      }
+      .loginForm .psdInput::-moz-placeholder {
+        color: #ccc;
+      }
+      .loginForm .psdInput::-ms-input-placeholder {
+        color: #ccc;
+      }
+      .loginForm .confirmBtn {
+        color: #ffffff;
+        background-color: #41c3a9;
+        background-color: transparent;
+        border: 1px solid transparent;
+        cursor: pointer;
+        border-radius: 2px;
+        background-image: url('../img/loginArrow.png');
+        background-position: 0 0;
+        background-repeat: no-repeat;
+        width: 30px;
+        height: 30px;
+        position: absolute;
+      }
+      .languageButton td:nth-child(1) {
+        width: 29%;
+        color: #41c3a9;
+      }
+      .languageButton td:nth-child(1) div {
+        width: 100px;
+        white-space: nowrap;
+      }
+      .languageButton td:nth-child(1) div font {
+        color: #41c3a9;
+      }
+      .languageButton td:nth-child(2) {
+        width: 5%;
+      }
+      .languageButton td:nth-child(3) font select {
+        color: #788691;
+        border: 1px solid rgb(192, 192, 192);
+      }
+       blockquote:nth-child(1) {
+          margin-top: 36px;
+          margin-left: 0px;
+          margin-right: 0px;
+          padding-right: 47px;
+       }
+      blockquote:nth-child(2) {
+        height: 18px;
+        margin: 0px;
+        position: absolute;
+        right: -130px;
+        top: 15px;
+      }
+      .iconfont {
+        font-size: 30px;
+        color: #003865;
+      }
+      .languageButton td:nth-child(1) {
+        visibility: hidden;
+      }
+   .verifyBox {
+      display: flex;
+      align-items: center;
+      position: absolute;
+      bottom: 38px;
+   left: 20%;
+    }
+    .verifyBox #v_container {
+      margin-right: 5px;
+    }
+    .verifyBox #code_input {
+      width: 155px;
+      outline: none;
+      height: 40px;
+      display: block;
+      padding-left: 16px;
+      border: 1px solid #dcf4f3;
+      border-radius: 5pt;
+      font-family: Arial;
+      font-size: 16px;
+      color: #777;
+      letter-spacing: 1px;
+    }
+  input[type=text]::placeholder{
+        color: #ccc;
+      }
+    </style>
+</head>
+<body>
+<header>
+      <div class="box_logo">
+        <a id="logoLink" style="width:100%">
+          <img src="../img/logo.png" alt="logo"  style="width:100%"/>
+        </a>
+		<div class="boder-box">
+			<div class="box1"></div>
+			<div class="box2"></div>
+			<div class="box3"></div>
+			<div class="box4"></div>
+	  </div>
+      </div>
+	  
+    </header>
+    <main>
+      <section class="loginTitle">
+        <h1 id="welcome">Welcome to XPON ONU</h1>
+      </section>
+      <section class="loginForm">
+<blockquote>
+          <form action=/boaform/admin/formLogin method=POST name="cmlogin">
+<input type="hidden" name="challenge">
+            <!-- <CENTER> -->
+            <TABLE cellSpacing=0 cellPadding=0 border=0>
+              <TBODY>
+                <TR vAlign=top>
+                  <TD width=350><BR>
+                    <TABLE cellSpacing=0 cellPadding=0 width="100%" border=0>
+                      <TBODY>
+                        <!-- <TR vAlign=top>
+                          <TD vAlign=center width="29%">
+                            <DIV align=right><IMG height=32 src="LoginFiles/locker.gif" width=32><BR><BR></DIV>
+                          </TD>
+                          <TD vAlign=center width="5%"></TD>
+                          <TD vAlign=center width="71%">
+                            <FONT color=#0000FF size=2>
+                              Input username and password
+                            </FONT><BR><BR>
+                          </TD>
+                        </TR> -->
+                        <TR vAlign=top>
+                          <TD vAlign=center width="29%">
+                            <DIV align=right>
+                            <span class="iconfont icon-name"></span>
+                             <!-- <FONT color=#0000FF size=2 class="user">
+                                User
+                                  Name:
+                              </FONT> -->
+                            </DIV>
+                          </TD>
+                          <TD vAlign=center width="5%"></TD>
+                          <TD vAlign=center width="71%">
+                            <FONT><INPUT placeholder=Username class="userInput" maxLength=30 size=20 name=username></FONT>
+                          </TD>
+                        </TR>
+                        <TR vAlign=top>
+                          <TD vAlign=center width="29%">
+                            <DIV align=right>
+                             <span class="iconfont icon-password"></span>
+                              <!-- <FONT color=#0000FF size=2 class="password">
+                                Password:
+                              </FONT> -->
+                            </DIV>
+                          </TD>
+                          <TD vAlign=center width="5%"></TD>
+                          <TD vAlign=center width="71%" style="position: relative;">
+                            <FONT><INPUT placeholder=Password class="psdInput" type=password maxLength=30 size=20 name=password></FONT>
+                            <INPUT class="confirmBtn" type=submit value=""
+                             onClick="return setpass(this)">
+                          </TD>
+                        </TR>
+                        <TR vAlign=top>
+                          <TD vAlign=center width="29%"></TD>
+                          <TD vAlign=center width="5%"></TD>
+                          <TD vAlign=center width="71%">
+                            <FONT size=2></FONT><BR>
+                            <!-- <INPUT class="confirmBtn" type=submit value=""
+                             onClick=setpass(this)> -->
+                            <input type="hidden" value="Login"
+                            name=save>
+                          </TD>
+                        </TR>
+                      </TBODY>
+                    </TABLE>
+                  </TD>
+                </TR>
+              </TBODY>
+            </TABLE>
+            <!-- </CENTER> -->
+            <DIV align=center></DIV>
+            <input type="hidden" value="/admin/login.asp" name="submit-url">
+            <input type="hidden" name="postSecurityFlag" value="">
+          </form>
+        </blockquote>
+        <blockquote>
+          <form action=/boaform/admin/formLoginMultilang method=POST name="formML">
+            <!-- <CENTER> -->
+            <TABLE cellSpacing=0 cellPadding=0 border=0>
+              <tr class="languageButton" id="language">
+                <!-- <td> -->
+                <td><div align=right><font color=#0000FF size=2>Language Select:</font></div></td>
+<td>&nbsp;&nbsp;</td>
+<td><font size=2><select size="1" name="loginSelinit" onChange="mlhandle();">
+<option selected value="0">English</option>
+<option  value="1">简体中文</option>
+</select></font></td>
+
+                  <input type="hidden" name="postSecurityFlag" value="">
+                  <!-- </td> -->
+              </tr>
+            </TABLE>
+            <!-- </CENTER> -->
+          </form>
+        </blockquote>
+   <div class="verifyBox" id="vfbox" align=center>
+  <div id="v_container" style="width: 80px;height: 40px;"></div>
+  <input type="text" id="code_input" value="" placeholder="It is not possible to configure TR069 or VOICE WAN connection in Bridged mode!" />
+   </div>
+      </section>
+    </main>
+ <script src="/veryfy.js"></script>
+    <script>
+	document.getElementById('language').style.display = 'none';
+      let languageBtn = document.getElementsByName('loginSelinit')
+      function resetLanguage() {
+        localStorage.setItem('languageValue', languageBtn[0].value)
+      }
+      resetLanguage()
+      if (languageBtn[0].value == 0) {
+        document.getElementById('logoLink').href = url;
+      } else {
+        document.getElementById('logoLink').href = url_cn;
+      }
+   if(logod=="X000")
+    document.getElementById('logoLink').style.display = 'none';
+   var verifyCode = new GVerify("v_container");
+   if(verfycode=="yes")
+   document.getElementById("vfbox").style.display="flex";
+   else
+   document.getElementById("vfbox").style.display="none";
+   console.log(verifyCode)
+    </script>
+  </BODY>
+</HTML>

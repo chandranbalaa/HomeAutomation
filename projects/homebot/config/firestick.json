@@ -1,0 +1,11 @@
+cat > config/firestick.json <<'EOF'
+{
+    "online": false,
+    "screen": "UNKNOWN",
+    "current_app": "",
+    "last_app": "",
+    "last_seen": "",
+    "shutdown_timer": null,
+    "pending_action": null
+}
+EOF
