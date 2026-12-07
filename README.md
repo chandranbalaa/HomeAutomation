@@ -32,8 +32,9 @@ enforcement uses the TV remote to return to Home when its YouTube app reaches
 the limit or evening cutoff. The Firestick 4K must have an authorized ADB
 connection for its usage and enforcement to be included reliably.
 
-In the Telegram bot, `/stats` (or `/status`) returns a compact summary of
-today's per-device YouTube usage, shared allowance, and restriction status.
+In the Telegram bot, `/stats` (or `/status`) returns today's app usage for the
+Firestick 1080p and Samsung TV, plus the shared YouTube limit and restriction
+status. Samsung app times are estimated from visible-minute samples.
 Telegram command suggestions are registered for private chats; `/unblock`
 requires a number of minutes after the suggestion, for example `/unblock 30`.
 

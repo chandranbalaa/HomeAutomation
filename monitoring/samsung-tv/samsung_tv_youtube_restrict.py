@@ -12,6 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from samsung_tv_notify import send_notification
+
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DB_PATH = BASE_DIR / "data/app_usage.db"
@@ -21,6 +23,8 @@ ALERT_PATH = BASE_DIR / "data/state/youtube_samsung_alert_sent.txt"
 REMOTE_SCRIPT = Path(__file__).resolve().with_name("samsung_tv_remote.py")
 REMOTE_PYTHON = BASE_DIR / "projects/tizenws-test/venv/bin/python"
 TV_IP = "192.168.1.9"
+REMINDER_STATE_PATH = BASE_DIR / "data/state/samsung_tv_youtube_reminders.json"
+REMINDER_MILESTONES = (15, 30, 45, 55)
 YOUTUBE_APP_ID = "111299001912"
 YOUTUBE_PACKAGE = "com.amazon.firetv.youtube"
 LOG_PATH = Path("/tmp/samsung_tv_youtube_restrict.log")
@@ -88,6 +92,71 @@ def get_youtube_status():
     return payload["visible"]
 
 
+def read_reminder_state(today):
+    if not REMINDER_STATE_PATH.exists():
+        return {"date": today, "sent_milestones": []}
+    try:
+        state = json.loads(REMINDER_STATE_PATH.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Cannot read Samsung YouTube reminder state: {exc}") from exc
+    if (
+        not isinstance(state, dict)
+        or not isinstance(state.get("date"), str)
+        or not isinstance(state.get("sent_milestones"), list)
+        or any(
+            type(milestone) is not int or milestone not in REMINDER_MILESTONES
+            for milestone in state["sent_milestones"]
+        )
+    ):
+        raise RuntimeError("Samsung YouTube reminder state has an invalid format")
+    if state["date"] != today:
+        return {"date": today, "sent_milestones": []}
+    return state
+
+
+def save_reminder_state(state):
+    REMINDER_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = REMINDER_STATE_PATH.with_suffix(".tmp")
+    temporary_path.write_text(json.dumps(state) + "\n")
+    temporary_path.replace(REMINDER_STATE_PATH)
+
+
+def send_tizen_notification(message):
+    send_notification(message)
+
+
+def send_usage_reminder(today, shared_usage, effective_limit):
+    if shared_usage < REMINDER_MILESTONES[0]:
+        return None
+
+    state = read_reminder_state(today)
+    reached = [
+        milestone
+        for milestone in REMINDER_MILESTONES
+        if shared_usage >= milestone
+    ]
+    due = [
+        milestone
+        for milestone in reached
+        if milestone not in state["sent_milestones"]
+    ]
+    if not due:
+        return None
+
+    remaining = max(0, effective_limit - shared_usage)
+    message = (
+        f"Ilan, {shared_usage} minutes used!\n"
+        f"{remaining} minutes remaining today."
+    )
+    send_tizen_notification(message)
+
+    state["sent_milestones"] = sorted(
+        set(state["sent_milestones"]) | set(reached)
+    )
+    save_reminder_state(state)
+    return max(due)
+
+
 def get_credentials():
     result = subprocess.run(
         [
@@ -150,12 +219,25 @@ def main():
         elif now.hour * 60 + now.minute >= cutoff_minutes:
             block_reason = "evening cutoff"
 
+    reminder_milestone = None
+    reminder_error = None
+    if youtube_visible and not block_reason and os.environ.get("DRY_RUN") != "1":
+        try:
+            reminder_milestone = send_usage_reminder(
+                today, shared_usage, effective_limit
+            )
+        except (OSError, RuntimeError) as exc:
+            logging.error("Samsung YouTube reminder could not be sent: %s", exc)
+            reminder_error = str(exc)
+
     result = {
         "tv_ip": TV_IP,
         "youtube_visible": youtube_visible,
         "shared_usage_minutes": shared_usage,
         "effective_limit_minutes": effective_limit,
         "block_reason": block_reason or None,
+        "reminder_milestone": reminder_milestone,
+        "reminder_error": reminder_error,
     }
     if not block_reason:
         if os.environ.get("DRY_RUN") == "1":

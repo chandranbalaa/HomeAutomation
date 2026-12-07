@@ -21,7 +21,7 @@ source "$CONF"
 
 API="https://api.telegram.org/bot${BOT_TOKEN}"
 YOUTUBE_PACKAGE="com.amazon.firetv.youtube"
-COMMANDS_VERSION="1"
+COMMANDS_VERSION="2"
 COMMANDS_VERSION_FILE="$STATE_DIR/telegram_commands_version.txt"
 COMMANDS_ATTEMPT_FILE="$STATE_DIR/telegram_commands_last_attempt.txt"
 
@@ -44,7 +44,7 @@ sync_telegram_commands() {
     commands=$(jq -cn '[
         {"command":"start","description":"Start the TV usage and control bot"},
         {"command":"help","description":"Show available commands"},
-        {"command":"stats","description":"Today’s YouTube usage and shared allowance"},
+        {"command":"stats","description":"Today’s app usage and YouTube limit"},
         {"command":"status","description":"Show YouTube limit and restriction status"},
         {"command":"message","description":"Display a message on the Fire TV"},
         {"command":"unblock","description":"Add minutes to today’s shared YouTube allowance"}
@@ -117,16 +117,6 @@ get_usage() {
     " 2>/dev/null | grep -E '^[0-9]+$' | head -1
 }
 
-get_1080p_usage() {
-    local today
-    today=$(date +%F)
-    sqlite3 "$DB_PATH" "
-        SELECT COALESCE(SUM(total_minutes),0)
-        FROM usage
-        WHERE usage_date='$today' AND app_name='$YOUTUBE_PACKAGE';
-    " 2>/dev/null | grep -E '^[0-9]+$' | head -1
-}
-
 get_4k_status() {
     local status
     status=$(adb devices 2>/dev/null |
@@ -134,15 +124,60 @@ get_4k_status() {
     printf '%s\n' "${status:-not connected}"
 }
 
-get_samsung_usage() {
-    local today
-    today=$(date +%F)
-    sqlite3 "$DB_PATH" "
-        SELECT COALESCE(SUM(visible),0)
-        FROM tv_app_activity_minute
-        WHERE app_id='111299001912'
-          AND date(minute_start,'unixepoch','localtime')='$today';
-    " 2>/dev/null | grep -E '^[0-9]+$' | head -1
+format_app_time() {
+    local minutes="$1"
+    if [ "$minutes" -ge 60 ]; then
+        printf '%dh %dm' "$((minutes / 60))" "$((minutes % 60))"
+    else
+        printf '%dm' "$minutes"
+    fi
+}
+
+get_1080p_app_rows() {
+    sqlite3 -separator '|' "$DB_PATH" "
+        SELECT CASE app_name
+            WHEN 'com.amazon.firetv.youtube' THEN 'YouTube'
+            WHEN 'in.startv.hotstar' THEN 'Hotstar'
+            WHEN 'org.jellyfin.androidtv' THEN 'Jellyfin'
+            WHEN 'studio.scillarium.ottnavigator' THEN 'OTT Navigator'
+            WHEN 'com.termux' THEN 'Termux'
+            WHEN 'com.sportzx.live' THEN 'SportZX'
+            WHEN 'com.doktorigi.slate' THEN 'Slate'
+            ELSE app_name
+        END, SUM(total_minutes)
+        FROM usage
+        WHERE usage_date=date('now','localtime')
+        GROUP BY app_name
+        HAVING SUM(total_minutes) > 0
+        ORDER BY SUM(total_minutes) DESC, app_name;
+    "
+}
+
+get_samsung_app_rows() {
+    sqlite3 -separator '|' "$DB_PATH" "
+        SELECT c.app_name, COALESCE(SUM(a.visible),0)
+        FROM tv_app_catalog AS c
+        LEFT JOIN tv_app_activity_minute AS a
+          ON a.app_id=c.app_id
+         AND date(a.minute_start,'unixepoch','localtime')=date('now','localtime')
+        GROUP BY c.app_id, c.app_name
+        ORDER BY SUM(a.visible) DESC, c.app_name;
+    "
+}
+
+format_app_rows() {
+    local rows="$1" app_name minutes output=""
+    [ -n "$rows" ] || {
+        printf 'No app usage recorded today.'
+        return 0
+    }
+
+    while IFS='|' read -r app_name minutes; do
+        [[ "$minutes" =~ ^[0-9]+$ ]] || return 1
+        [ -n "$output" ] && output+=$'\n'
+        output+="• ${app_name} · $(format_app_time "$minutes")"
+    done <<< "$rows"
+    printf '%s' "$output"
 }
 
 get_limits() {
@@ -191,14 +226,29 @@ stats_message() {
     get_limits
     get_override
 
-    local total remaining state usage_1080 usage_samsung firestick_4k_status
+    local total remaining state firestick_4k_status
+    local app_rows_1080 app_rows_samsung app_usage_1080 app_usage_samsung
     total=$(get_usage)
     total=${total:-0}
-    usage_1080=$(get_1080p_usage)
-    usage_1080=${usage_1080:-0}
-    usage_samsung=$(get_samsung_usage)
-    usage_samsung=${usage_samsung:-0}
     firestick_4k_status=$(get_4k_status)
+    if app_rows_1080=$(get_1080p_app_rows); then
+        if ! app_usage_1080=$(format_app_rows "$app_rows_1080"); then
+            app_usage_1080="Unavailable"
+            log "Invalid Firestick 1080p app usage rows"
+        fi
+    else
+        app_usage_1080="Unavailable"
+        log "Could not read Firestick 1080p app usage"
+    fi
+    if app_rows_samsung=$(get_samsung_app_rows); then
+        if ! app_usage_samsung=$(format_app_rows "$app_rows_samsung"); then
+            app_usage_samsung="Unavailable"
+            log "Invalid Samsung app usage rows"
+        fi
+    else
+        app_usage_samsung="Unavailable"
+        log "Could not read Samsung app usage"
+    fi
     remaining=$((EFFECTIVE_LIMIT - total))
     [ "$remaining" -lt 0 ] && remaining=0
 
@@ -212,14 +262,14 @@ stats_message() {
         state="✅ Available"
     fi
 
-    printf '📊 YouTube · %s\n\n' "$(date '+%a, %d %b')"
-    printf 'Firestick 1080p: %sm\n' "$usage_1080"
-    printf 'Samsung TV: %sm\n\n' "$usage_samsung"
+    printf '📊 App usage · %s\n\n' "$(date '+%a, %d %b')"
+    printf '🔥 Firestick 1080p\n%s\n\n' "$app_usage_1080"
+    printf '📺 Samsung TV · visible estimates\n%s\n\n' "$app_usage_samsung"
     if [ "$firestick_4k_status" != "device" ]; then
-        printf 'Shared: %s/%sm · up to %sm left\n' "$total" "$EFFECTIVE_LIMIT" "$remaining"
-        printf '⚠️ Shared usage may be incomplete (Firestick 4K unavailable).\n'
+        printf 'YouTube limit: %s/%sm · up to %sm left\n' "$total" "$EFFECTIVE_LIMIT" "$remaining"
+        printf '⚠️ Shared YouTube use may be incomplete (Firestick 4K unavailable).\n'
     else
-        printf 'Shared: %s/%sm · %sm left\n' "$total" "$EFFECTIVE_LIMIT" "$remaining"
+        printf 'YouTube limit: %s/%sm · %sm left\n' "$total" "$EFFECTIVE_LIMIT" "$remaining"
     fi
     printf '\n%s\n' "$state"
 }
